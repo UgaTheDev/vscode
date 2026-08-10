@@ -18,6 +18,7 @@ import { DraggedChatReferenceIdentifier, CodeDataTransfers, containsDragType, ex
 import { ILogService } from '../../../../../platform/log/common/log.js';
 import { IThemeService, Themable } from '../../../../../platform/theme/common/themeService.js';
 import { ISharedWebContentExtractorService } from '../../../../../platform/webContentExtractor/common/webContentExtractor.js';
+import { DraggedEditorIdentifier } from '../../../../browser/dnd.js';
 import { IExtensionService, isProposedApiEnabled } from '../../../../services/extensions/common/extensions.js';
 import { extractSCMHistoryItemDropData } from '../../../scm/browser/scmHistoryChatContext.js';
 import { IChatRequestVariableEntry } from '../../common/attachments/chatVariableEntries.js';
@@ -59,6 +60,7 @@ export class ChatDragAndDrop extends Themable {
 	 * guard can suppress the overlay when a chat is dragged onto its own input.
 	 */
 	private readonly chatReferenceTransfer = LocalSelectionTransfer.getInstance<DraggedChatReferenceIdentifier>();
+	private readonly editorTransfer = LocalSelectionTransfer.getInstance<DraggedEditorIdentifier>();
 
 	constructor(
 		private readonly widgetRef: () => IChatWidget | undefined,
@@ -326,6 +328,13 @@ export class ChatDragAndDrop extends Themable {
 		if (containsDragType(e, CodeDataTransfers.SYMBOLS)) {
 			const symbolsData = extractSymbolDropData(e);
 			return this.chatAttachmentResolveService.resolveSymbolsAttachContext(symbolsData);
+		}
+
+		const draggedEditors = this.editorTransfer.getData(DraggedEditorIdentifier.prototype);
+		if (containsDragType(e, CodeDataTransfers.EDITORS) && draggedEditors?.length) {
+			return coalesce(await Promise.all(draggedEditors.map(({ identifier }) => {
+				return this.chatAttachmentResolveService.resolveEditorAttachContext(identifier.editor);
+			})));
 		}
 
 		const editorDragData = extractEditorsDropData(e);
